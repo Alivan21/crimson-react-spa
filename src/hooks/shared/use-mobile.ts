@@ -11,7 +11,7 @@ export function useIsMobile(breakpoint = MOBILE_BREAKPOINT) {
       mql.addEventListener("change", onStoreChange);
       return () => mql.removeEventListener("change", onStoreChange);
     },
-    [query],
+    [query]
   );
 
   const getSnapshot = useCallback(() => window.matchMedia(query).matches, [query]);

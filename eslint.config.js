@@ -18,6 +18,7 @@ export default defineConfig([
   globalIgnores(["dist"]),
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,
+  ...pluginQuery.configs["flat/recommended"],
 
   // --- TypeScript + React files ---
   {
@@ -118,7 +119,5 @@ export default defineConfig([
       supportsAutofix: true,
     },
   },
-
-  ...pluginQuery.configs["flat/recommended"],
   prettierConfig,
 ]);

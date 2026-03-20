@@ -2,6 +2,12 @@
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
+## SEO (HTML shell)
+
+[`index.html`](index.html) includes default metadata, canonical URL, Open Graph, and Twitter card tags. `VITE_SITE_URL` (see [`.env.example`](.env.example)) is injected at build time for absolute URLs. Set it to your production origin in deployment (no trailing slash).
+
+**When you add routing or many public pages:** use something like `react-helmet-async` for per-route `<title>`, descriptions, and OG tags, keeping `index.html` as the fallback for `/`. Add [`public/robots.txt`](public/robots.txt) and a sitemap when you have URLs to expose. For content that must rank on deep links, consider prerendering or SSR—static shell meta alone does not give unique HTML per client route.
+
 Currently, two official plugins are available:
 
 - [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
