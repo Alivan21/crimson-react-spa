@@ -1,36 +1,13 @@
-import { lazy, type JSX } from "react";
+import { lazy } from "react";
 import type {
   ExtendedRouteObject,
   LazyRouteReturn,
   LoadingModule,
   PageModuleExports,
 } from "../types/route";
-import { withMiddleware } from "../utils/middleware";
-import { getRouteSegmentsFromFilePath } from "../utils/path";
+import { findLoadingImporter, getRouteSegmentsFromFilePath } from "../utils/path";
 import { mergeRoutes } from "../utils/route";
 import { createRoute } from "./route";
-
-/**
- * Determines the appropriate loading component for a route.
- */
-function findMatchingLoadingComponent(
-  filePath: string,
-  loadingFiles: Record<string, () => Promise<unknown>>
-): React.LazyExoticComponent<() => JSX.Element> | undefined {
-  const loadingPaths = [
-    filePath.replace(/(page|layout)\.tsx$/, "loading.tsx"),
-    filePath.match(/\([^/]+\//) ? `/${filePath.match(/\([^/]+\//)?.[0]}loading.tsx` : null,
-    "./app/loading.tsx",
-  ].filter(Boolean);
-
-  for (const path of loadingPaths) {
-    if (path && loadingFiles[path]) {
-      return lazy(loadingFiles[path] as LoadingModule);
-    }
-  }
-
-  return undefined;
-}
 
 /**
  * Builds a React Router 7 route-level lazy function: loads the module once and returns
@@ -41,7 +18,7 @@ function createRouteLazy(importer: () => Promise<unknown>) {
     const module = (await importer()) as PageModuleExports;
     return {
       Component: module.default,
-      loader: withMiddleware(module.loader ?? (() => null)),
+      loader: module.loader,
       action: module.action,
     };
   };
@@ -63,7 +40,8 @@ export function convertPagesToRoute(
 
   Object.entries(files).forEach(([filePath, importer]) => {
     const segments = getRouteSegmentsFromFilePath(filePath);
-    const loadingComponent = findMatchingLoadingComponent(filePath, loadingFiles);
+    const loadingImporter = findLoadingImporter(filePath, loadingFiles);
+    const loadingComponent = loadingImporter ? lazy(loadingImporter as LoadingModule) : undefined;
 
     const route = createRoute({
       segments,

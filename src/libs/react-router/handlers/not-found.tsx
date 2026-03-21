@@ -1,6 +1,6 @@
 import { lazy, type JSX } from "react";
 import type { RouteObject } from "react-router";
-import { getRouteSegmentsFromFilePath } from "../utils/path";
+import { getRouteSegmentsForBoundaryFile } from "../utils/path";
 import { setRoute, add404ToRoute } from "../utils/route";
 
 /**
@@ -11,10 +11,7 @@ export function add404PageToRoutesChildren(
   routes: RouteObject
 ): void {
   Object.entries(notFoundFiles).forEach(([filePath, importer]) => {
-    const segments = getRouteSegmentsFromFilePath(
-      filePath,
-      (_segment: string, prev: string) => prev
-    );
+    const segments = getRouteSegmentsForBoundaryFile(filePath);
     const NotFound = lazy(importer as () => Promise<{ default: () => JSX.Element }>);
 
     setRoute(segments, routes, (route) => {

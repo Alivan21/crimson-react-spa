@@ -5,6 +5,7 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 import { TooltipProvider } from "./components/ui/tooltip.tsx";
 import { createRoutesFromFiles } from "./libs/react-router/index.ts";
 import { queryClient } from "./libs/tanstack-query/query-client.ts";
+import { applyAppMiddleware } from "./middleware.ts";
 import "./index.css";
 
 const pageFiles = import.meta.glob("./app/**/*(page|layout).tsx");
@@ -12,7 +13,9 @@ const errorFiles = import.meta.glob("./app/**/*error.tsx");
 const notFoundFiles = import.meta.glob("./app/**/*404.tsx");
 const loadingFiles = import.meta.glob("./app/**/*loading.tsx");
 
-const routes = createRoutesFromFiles(pageFiles, errorFiles, notFoundFiles, loadingFiles);
+const routes = applyAppMiddleware(
+  createRoutesFromFiles(pageFiles, errorFiles, notFoundFiles, loadingFiles)
+);
 const router = createBrowserRouter([routes]);
 
 createRoot(document.getElementById("root")!).render(

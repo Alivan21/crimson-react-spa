@@ -79,7 +79,7 @@ export default defineConfig([
       "sort-imports": "off",
       "import/first": "off",
       "import/newline-after-import": "off",
-      "import/no-duplicates": "warn",
+      "import/no-duplicates": "error",
       "import/order": [
         "warn",
         {

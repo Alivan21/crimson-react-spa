@@ -17,7 +17,7 @@
     "utils": "@/libs/clsx",
     "ui": "@/components/ui",
     "lib": "@/libs",
-    "hooks": "@/hooks/shared"
+    "hooks": "@/hooks"
   },
   "menuColor": "default",
   "menuAccent": "bold",

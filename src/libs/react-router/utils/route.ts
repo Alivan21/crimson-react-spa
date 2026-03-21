@@ -1,6 +1,6 @@
 import type { ExtendedRouteObject, RouteUpdater } from "../types/route";
 import type { JSX } from "react";
-import type { RouteObject } from "react-router";
+import type { MiddlewareFunction, RouteObject } from "react-router";
 
 /**
  * Recursively traverses and updates routes based on segment paths.
@@ -35,6 +35,63 @@ export function setRoute(segments: string[], route: RouteObject, updater: RouteU
 
     currentRoute = currentRoute.children[childIndex];
   }
+}
+
+/**
+ * Walks from `root` using each segment as a child {@link RouteObject.path} and appends
+ * {@link MiddlewareFunction}s to that node’s `middleware` array.
+ *
+ * Use this after `createRoutesFromFiles` so route middleware stays on the **static** tree
+ * (React Router does not allow `middleware` inside `lazy()` resolution).
+ *
+ * @example
+ * // URL `/app/dashboard` → segments `["app", "dashboard"]` from the root `path: "/"` node
+ * appendMiddlewareForPath(root, ["app", "dashboard"], [dashboardMiddleware]);
+ */
+export function appendMiddlewareForPath(
+  root: RouteObject,
+  segments: string[],
+  middleware: MiddlewareFunction[]
+): void {
+  let current: RouteObject = root;
+  for (const segment of segments) {
+    const child = current.children?.find((c) => c.path === segment);
+    if (!child) {
+      throw new Error(
+        `appendMiddlewareForPath: no child with path "${segment}" under route path "${String(current.path)}"`
+      );
+    }
+    current = child;
+  }
+  current.middleware = [...(current.middleware ?? []), ...middleware];
+}
+
+/**
+ * Same as {@link appendMiddlewareForPath}, but attaches middleware to the **`index: true`**
+ * child of the node reached by `segments` (the page module at `.../page.tsx` for that folder).
+ */
+export function appendMiddlewareForIndexPath(
+  root: RouteObject,
+  segments: string[],
+  middleware: MiddlewareFunction[]
+): void {
+  let current: RouteObject = root;
+  for (const segment of segments) {
+    const child = current.children?.find((c) => c.path === segment);
+    if (!child) {
+      throw new Error(
+        `appendMiddlewareForIndexPath: no child with path "${segment}" under route path "${String(current.path)}"`
+      );
+    }
+    current = child;
+  }
+  const indexChild = current.children?.find((c) => c.index === true);
+  if (!indexChild) {
+    throw new Error(
+      `appendMiddlewareForIndexPath: no index child under route path "${String(current.path)}"`
+    );
+  }
+  indexChild.middleware = [...(indexChild.middleware ?? []), ...middleware];
 }
 
 /**

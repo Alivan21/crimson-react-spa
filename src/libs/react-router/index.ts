@@ -1,9 +1,7 @@
-import type { Middleware } from "./types/middleware";
 import type { RouteObject } from "react-router";
 import { addErrorElementToRoutes } from "./handlers/error";
 import { add404PageToRoutesChildren } from "./handlers/not-found";
 import { convertPagesToRoute } from "./transformers/page";
-import { registerMiddleware } from "./utils/middleware";
 
 /**
  * Creates a complete route configuration from file-based pages.
@@ -27,11 +25,7 @@ export function createRoutesFromFiles(
   return routes;
 }
 
-export { registerMiddleware };
-export type { Middleware };
-
 export * from "./utils/path";
 export * from "./utils/route";
 
 export * from "./types/route";
-export * from "./types/middleware";

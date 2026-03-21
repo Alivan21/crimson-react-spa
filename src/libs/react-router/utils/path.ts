@@ -77,3 +77,56 @@ export function buildSegmentPath(
 export function isDynamicRoute(path: string): boolean {
   return path.startsWith(":");
 }
+
+/**
+ * Directory of a route module (glob key without the filename), e.g.
+ * `./app/(public)/login/page.tsx` → `./app/(public)/login`.
+ */
+export function getRouteDirectory(filePath: string): string {
+  const trimmed = filePath.replace(/\/$/, "");
+  const lastSlash = trimmed.lastIndexOf("/");
+  if (lastSlash === -1) return ".";
+  return trimmed.slice(0, lastSlash);
+}
+
+/**
+ * Parent directory when walking up from a path under `./app/...`. Stops at `./app`.
+ */
+function getParentRouteDirectory(dir: string): string | null {
+  const d = dir.replace(/\/$/, "");
+  if (d === "./app") return null;
+  const i = d.lastIndexOf("/");
+  if (i <= 1) return null;
+  return d.slice(0, i);
+}
+
+/**
+ * Closest `loading.tsx` for a page/layout file: same folder first, then each ancestor
+ * up to and including `./app`, using keys exactly as in `import.meta.glob`.
+ */
+export function findLoadingImporter(
+  pageOrLayoutFilePath: string,
+  loadingFiles: Record<string, () => Promise<unknown>>
+): (() => Promise<unknown>) | undefined {
+  let dir = getRouteDirectory(pageOrLayoutFilePath);
+  while (true) {
+    const key = `${dir}/loading.tsx`;
+    const importer = loadingFiles[key];
+    if (importer) return importer;
+    if (dir === "./app") return undefined;
+    const parent = getParentRouteDirectory(dir);
+    if (!parent) return undefined;
+    dir = parent;
+  }
+}
+
+/**
+ * Route segments for `setRoute` when attaching `error.tsx` / `404.tsx` to the node
+ * that owns that URL segment (folder), not the synthetic `…\\error` leaf.
+ */
+export function getRouteSegmentsForBoundaryFile(filePath: string): string[] {
+  return getRouteSegmentsFromFilePath(
+    filePath,
+    (_segment: string, prev: string) => prev
+  );
+}
