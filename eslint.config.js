@@ -74,6 +74,7 @@ export default defineConfig([
           caughtErrorsIgnorePattern: "^_",
         },
       ],
+      "@/no-nested-ternary": "error",
 
       // Imports
       "sort-imports": "off",

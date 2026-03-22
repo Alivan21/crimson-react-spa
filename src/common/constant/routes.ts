@@ -9,6 +9,7 @@ export const ROUTES = {
   },
   PROTECTED: {
     DASHBOARD: "/app/dashboard",
+    USERS: "/app/users",
     SETTINGS: "/app/settings",
     PROFILE: "/app/profile",
   },

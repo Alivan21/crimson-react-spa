@@ -1,9 +1,9 @@
-import { ChevronDown, ChevronsUpDown, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import * as React from "react";
 import { Link, useLocation } from "react-router";
 
 import { ROUTES } from "@/common/constant/routes";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Sidebar,
@@ -19,10 +19,14 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
-  SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/libs/clsx";
+import type { AppContainerUser } from "./app-container";
 import { APP_NAV_SECTIONS } from "../_constant/sidebar-items";
+
+import { AppProfileMenu } from "./app-profile-menu";
 
 const DEFAULT_BRAND_NAME = "Crimson";
 
@@ -50,34 +54,15 @@ export type AppSidebarSection = {
 
 export type AppSidebarFooterLink = AppSidebarLeafRoute;
 
-type AppSidebarUser = {
-  name?: string;
-  email?: string;
-  avatarSrc?: string;
-};
-
 export type AppSidebarProps = {
   navSections?: AppSidebarSection[];
   footerLinks?: AppSidebarFooterLink[];
   brandName?: string;
-  user?: AppSidebarUser;
+  user?: AppContainerUser;
 };
 
 function hasChildren(route: AppSidebarRoute): route is AppSidebarParentRoute {
   return "children" in route && Array.isArray(route.children) && route.children.length > 0;
-}
-
-function getInitials(name?: string) {
-  if (!name) return "CR";
-
-  const initials = name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-
-  return initials || "CR";
 }
 
 function NavBadge({ badge }: { badge?: string }) {
@@ -90,7 +75,76 @@ function NavBadge({ badge }: { badge?: string }) {
   );
 }
 
+function isTextOverflowing(el: HTMLElement): boolean {
+  if (el.clientWidth < 1) return false;
+
+  if (el.childNodes.length === 1 && el.firstChild?.nodeType === Node.TEXT_NODE) {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const textWidth = range.getBoundingClientRect().width;
+    return textWidth > el.clientWidth + 1;
+  }
+
+  return el.scrollWidth > el.clientWidth + 1;
+}
+
+function EllipsisTooltip({
+  text,
+  className,
+  enabled = true,
+}: {
+  text: string;
+  className?: string;
+  enabled?: boolean;
+}) {
+  const ref = React.useRef<HTMLSpanElement>(null);
+  const [truncated, setTruncated] = React.useState(false);
+
+  const measure = React.useEffectEvent(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (!enabled) {
+      setTruncated(false);
+      return;
+    }
+    setTruncated(isTextOverflowing(el));
+  });
+
+  React.useLayoutEffect(() => {
+    measure();
+  }, [text, enabled]);
+
+  React.useEffect(() => {
+    if (!enabled) return;
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [enabled]);
+
+  const span = (
+    <span className={cn("min-w-0 truncate", className)} ref={ref}>
+      {text}
+    </span>
+  );
+
+  if (!truncated) {
+    return span;
+  }
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{span}</TooltipTrigger>
+      <TooltipContent align="center" side="right" sideOffset={4}>
+        {text}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 function SidebarLeafItem({ item, pathname }: { item: AppSidebarLeafRoute; pathname: string }) {
+  const { state } = useSidebar();
   const isActive = pathname === item.path;
 
   return (
@@ -103,15 +157,17 @@ function SidebarLeafItem({ item, pathname }: { item: AppSidebarLeafRoute; pathna
             "bg-background text-primary ring-border/70 shadow-[0_16px_34px_-24px_rgba(15,23,42,0.9)] ring-1"
         )}
         isActive={isActive}
-        tooltip={item.title}
+        tooltip={state === "collapsed" ? item.title : undefined}
       >
-        <Link to={item.path}>
+        <Link className="flex w-full min-w-0 items-center gap-2" to={item.path}>
           <item.icon
-            className={cn("size-4", isActive ? "text-primary" : "text-muted-foreground")}
+            className={cn("size-4 shrink-0", isActive ? "text-primary" : "text-muted-foreground")}
           />
-          <span className={cn(isActive ? "text-primary" : "text-sidebar-foreground")}>
-            {item.title}
-          </span>
+          <EllipsisTooltip
+            className={cn("flex-1", isActive ? "text-primary" : "text-sidebar-foreground")}
+            enabled={state === "expanded"}
+            text={item.title}
+          />
           <NavBadge badge={item.badge} />
         </Link>
       </SidebarMenuButton>
@@ -126,6 +182,7 @@ function SidebarCollapsibleItem({
   item: AppSidebarParentRoute;
   pathname: string;
 }) {
+  const { state } = useSidebar();
   const hasActiveChild = item.children.some((child) => pathname === child.path);
   const [open, setOpen] = React.useState(hasActiveChild);
 
@@ -141,14 +198,18 @@ function SidebarCollapsibleItem({
         <CollapsibleTrigger asChild>
           <SidebarMenuButton
             className="text-sidebar-foreground/85 hover:text-sidebar-foreground h-11 rounded-xl px-3 text-sm font-medium transition-all"
-            tooltip={item.title}
+            tooltip={state === "collapsed" ? item.title : undefined}
           >
-            <item.icon className="text-muted-foreground size-4" />
-            <span>{item.title}</span>
+            <item.icon className="text-muted-foreground size-4 shrink-0" />
+            <EllipsisTooltip
+              className="flex-1 text-left"
+              enabled={state === "expanded"}
+              text={item.title}
+            />
             <NavBadge badge={item.badge} />
             <ChevronDown
               className={cn(
-                "text-muted-foreground ml-auto size-4 transition-transform group-data-[collapsible=icon]:hidden",
+                "text-muted-foreground size-4 shrink-0 transition-transform group-data-[collapsible=icon]:hidden",
                 open && "rotate-180"
               )}
             />
@@ -171,14 +232,12 @@ function SidebarCollapsibleItem({
                     )}
                     isActive={isActive}
                   >
-                    <Link to={child.path}>
-                      <child.icon
-                        className={cn(
-                          "size-4",
-                          isActive ? "text-primary" : "text-muted-foreground"
-                        )}
+                    <Link className="flex w-full min-w-0 items-center gap-2" to={child.path}>
+                      <EllipsisTooltip
+                        className="min-w-0 flex-1"
+                        enabled={state === "expanded"}
+                        text={child.title}
                       />
-                      <span>{child.title}</span>
                     </Link>
                   </SidebarMenuSubButton>
                 </SidebarMenuSubItem>
@@ -191,6 +250,26 @@ function SidebarCollapsibleItem({
   );
 }
 
+function SidebarHeaderToggle() {
+  const { state, toggleSidebar } = useSidebar();
+  const Icon = state === "collapsed" ? ChevronRight : ChevronLeft;
+
+  return (
+    <Button
+      className="border-border/70 bg-background/90 text-muted-foreground hover:bg-background hover:text-foreground size-9 rounded-xl border shadow-sm"
+      onClick={toggleSidebar}
+      size="icon"
+      type="button"
+      variant="ghost"
+    >
+      <Icon className="size-4" />
+      <span className="sr-only">
+        {state === "collapsed" ? "Expand sidebar" : "Collapse sidebar"}
+      </span>
+    </Button>
+  );
+}
+
 export function AppSidebar({
   navSections = APP_NAV_SECTIONS,
   footerLinks = [],
@@ -198,28 +277,33 @@ export function AppSidebar({
   user,
 }: AppSidebarProps) {
   const { pathname } = useLocation();
-
-  const displayName = user?.name || "Profile";
-  const displayEmail = user?.email || "Add account details";
+  const { state } = useSidebar();
+  const isCollapsed = state === "collapsed";
 
   return (
     <Sidebar className="border-sidebar-border/80 bg-sidebar/95 border-r" collapsible="icon">
       <SidebarHeader className="border-sidebar-border/80 border-b px-4 py-4">
-        <div className="flex items-center justify-between gap-3">
-          <Link className="flex min-w-0 items-center gap-3" to={ROUTES.PROTECTED.DASHBOARD}>
-            <div className="bg-primary/10 text-primary grid size-9 shrink-0 grid-cols-2 gap-1 rounded-2xl p-1.5">
-              <span className="rounded-full bg-current opacity-90" />
-              <span className="rounded-full bg-current opacity-70" />
-              <span className="rounded-full bg-current opacity-70" />
-              <span className="rounded-full bg-current opacity-90" />
-            </div>
-            <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-              <p className="truncate text-[1.05rem] font-semibold tracking-tight">{brandName}</p>
-            </div>
-          </Link>
+        {isCollapsed ? (
+          <div className="flex justify-center">
+            <SidebarHeaderToggle />
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-3">
+            <Link className="flex min-w-0 items-center gap-3" to={ROUTES.PROTECTED.DASHBOARD}>
+              <div className="bg-primary/10 text-primary grid size-9 shrink-0 grid-cols-2 gap-1 rounded-2xl p-1.5">
+                <span className="rounded-full bg-current opacity-90" />
+                <span className="rounded-full bg-current opacity-70" />
+                <span className="rounded-full bg-current opacity-70" />
+                <span className="rounded-full bg-current opacity-90" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-[1.05rem] font-semibold tracking-tight">{brandName}</p>
+              </div>
+            </Link>
 
-          <SidebarTrigger className="border-border/70 bg-background/90 text-muted-foreground hover:bg-background hover:text-foreground rounded-xl border shadow-sm" />
-        </div>
+            <SidebarHeaderToggle />
+          </div>
+        )}
       </SidebarHeader>
 
       <SidebarContent className="px-3 py-2">
@@ -244,6 +328,13 @@ export function AppSidebar({
       </SidebarContent>
 
       <SidebarFooter className="border-sidebar-border/80 border-t px-3 pb-4">
+        <div className="pb-3 md:hidden">
+          <AppProfileMenu
+            contentAlign="start"
+            triggerClassName="w-full justify-start border-sidebar-border/80 shadow-none"
+            user={user}
+          />
+        </div>
         <SidebarMenu className="gap-1">
           {footerLinks.map((item) => {
             const isActive = pathname === item.path;
@@ -271,28 +362,9 @@ export function AppSidebar({
             );
           })}
         </SidebarMenu>
-
-        <div className="space-y-3 group-data-[collapsible=icon]:hidden">
-          <div className="border-border/70 bg-background rounded-2xl border p-2 shadow-sm">
-            <div className="flex items-center gap-3">
-              <Avatar className="bg-primary/10 text-primary" size="lg">
-                {user?.avatarSrc ? <AvatarImage alt={displayName} src={user.avatarSrc} /> : null}
-                <AvatarFallback delayMs={0}>{getInitials(displayName)}</AvatarFallback>
-              </Avatar>
-
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{displayName}</p>
-                <p className="text-muted-foreground truncate text-xs">{displayEmail}</p>
-              </div>
-
-              <ChevronsUpDown className="text-muted-foreground size-4" />
-            </div>
-          </div>
-
-          <p className="text-muted-foreground px-1 text-center text-[0.68rem]">
-            © {new Date().getFullYear()} {brandName}. Inc
-          </p>
-        </div>
+        <p className="text-muted-foreground px-1 pt-3 text-center text-[0.68rem] group-data-[collapsible=icon]:hidden">
+          © {new Date().getFullYear()} {brandName}. Inc
+        </p>
       </SidebarFooter>
     </Sidebar>
   );

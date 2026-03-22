@@ -34,7 +34,7 @@ export const APP_NAV_SECTIONS: AppSidebarSection[] = [
         icon: CreditCard,
         children: [
           {
-            title: "Virtual Cards",
+            title: "Virtual Cards adkjwakdjwakjdka",
             path: "/app/cards/virtual",
             icon: CreditCard,
           },
