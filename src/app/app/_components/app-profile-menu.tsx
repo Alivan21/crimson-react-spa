@@ -54,7 +54,7 @@ export function AppProfileMenu({
           type="button"
           variant="outline"
         >
-          <Avatar className="bg-primary/10 text-primary" size="sm">
+          <Avatar className="bg-muted text-primary" size="sm">
             {user?.avatarSrc ? <AvatarImage alt={displayName} src={user.avatarSrc} /> : null}
             <AvatarFallback delayMs={0}>{getInitials(displayName)}</AvatarFallback>
           </Avatar>

@@ -69,7 +69,7 @@ function NavBadge({ badge }: { badge?: string }) {
   if (!badge) return null;
 
   return (
-    <span className="bg-primary/10 text-primary ml-auto rounded-full px-2 py-0.5 text-[0.68rem] font-semibold group-data-[collapsible=icon]:hidden">
+    <span className="bg-muted text-primary ml-auto rounded-full px-2 py-0.5 text-[0.68rem] font-semibold group-data-[collapsible=icon]:hidden">
       {badge}
     </span>
   );
@@ -111,7 +111,15 @@ function EllipsisTooltip({
   });
 
   React.useLayoutEffect(() => {
-    measure();
+    if (!enabled) {
+      measure();
+      return;
+    }
+    // Defer until after the sidebar's 200ms width transition has settled,
+    // otherwise clientWidth is still at icon-mode width and every label
+    // is falsely reported as truncated.
+    const timer = setTimeout(() => measure(), 220);
+    return () => clearTimeout(timer);
   }, [text, enabled]);
 
   React.useEffect(() => {
@@ -290,7 +298,7 @@ export function AppSidebar({
         ) : (
           <div className="flex items-center justify-between gap-3">
             <Link className="flex min-w-0 items-center gap-3" to={ROUTES.PROTECTED.DASHBOARD}>
-              <div className="bg-primary/10 text-primary grid size-9 shrink-0 grid-cols-2 gap-1 rounded-2xl p-1.5">
+              <div className="bg-muted text-primary grid size-9 shrink-0 grid-cols-2 gap-1 rounded-2xl p-1.5">
                 <span className="rounded-full bg-current opacity-90" />
                 <span className="rounded-full bg-current opacity-70" />
                 <span className="rounded-full bg-current opacity-70" />

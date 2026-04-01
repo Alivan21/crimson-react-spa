@@ -1,4 +1,5 @@
 import type { RouteObject } from "react-router";
+import { applyAppMiddleware } from "../../middleware";
 import { addErrorElementToRoutes } from "./handlers/error";
 import { add404PageToRoutesChildren } from "./handlers/not-found";
 import { convertPagesToRoute } from "./transformers/page";
@@ -22,7 +23,7 @@ export function createRoutesFromFiles(
   addErrorElementToRoutes(errorFiles, routes);
   add404PageToRoutesChildren(notFoundFiles, routes);
 
-  return routes;
+  return applyAppMiddleware(routes);
 }
 
 export * from "./utils/path";
