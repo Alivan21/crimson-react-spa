@@ -1,47 +1,27 @@
 import type { JSX } from "react";
 import type { ActionFunction, LoaderFunction, RouteObject } from "react-router";
 
-/**
- * Represents the expected structure of a page module's exports.
- */
+/** Expected exports from a route `page.tsx` or `layout.tsx` module. */
 export type PageModuleExports = {
   default: () => JSX.Element;
   loader?: LoaderFunction;
   action?: ActionFunction;
 };
 
-/**
- * Return type for route-level lazy(): partial route config resolved from a dynamic import.
- * Matches React Router 7's expectation (Component, loader, action).
- */
+/** Shape returned by a React Router route-level `lazy()` function. */
 export type LazyRouteReturn = {
   Component: () => JSX.Element;
   loader?: LoaderFunction;
   action?: ActionFunction;
 };
 
-/**
- * Defines the type of page in the routing system.
- */
+/** Per-route metadata attached via React Router's `handle` field. */
 export type RouteHandle = {
   pageType: "page" | "layout";
 };
 
-/**
- * Extends the base RouteObject to include additional properties.
- * RouteObject from react-router already includes lazy; we add handle and custom fallbacks.
- */
-export type ExtendedRouteObject = Omit<RouteObject, "handle" | "children"> & {
+/** `RouteObject` extended with typed `handle` for this project. */
+export type AppRouteObject = Omit<RouteObject, "handle" | "children"> & {
   handle?: RouteHandle;
-  children?: ExtendedRouteObject[];
-  HydrateFallback?: React.ComponentType;
-  LoadingComponent?: React.ComponentType;
+  children?: AppRouteObject[];
 };
-
-export type PageModule = () => Promise<PageModuleExports>;
-export type LoadingModule = () => Promise<{ default: () => JSX.Element }>;
-export type RouteUpdater = (route: RouteObject) => RouteObject;
-
-// eslint-disable-next-line react-refresh/only-export-components
-export const PATH_SEPARATOR = "\\";
-export const DEFAULT_FALLBACK = () => <div>Loading...</div>;

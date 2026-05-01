@@ -59,7 +59,7 @@ export const appNavigationMiddleware: MiddlewareFunction = async ({ request }, n
  * the static {@link RouteObject} (not inside `lazy()`), alongside `lazy` / `children`.
  */
 export function applyAppMiddleware(root: RouteObject): RouteObject {
-  const existing = root.middleware ?? [];
+  // const existing = root.middleware ?? [];
   // root.middleware = [...existing, appNavigationMiddleware];
   return root;
 }

@@ -1,77 +1,228 @@
+import { lazy } from "react";
+import type { Importer, ManifestNode } from "../types/manifest";
 import type { JSX } from "react";
-import type { ActionFunction, LoaderFunction } from "react-router";
-import { type ExtendedRouteObject, PATH_SEPARATOR, DEFAULT_FALLBACK } from "../types/route";
-import { isDynamicRoute } from "../utils/path";
+import type { RouteObject } from "react-router";
+import { createLazy } from "./page";
 
-type LazyRouteFn = () => Promise<{
-  Component: () => JSX.Element;
-  loader?: LoaderFunction;
-  action?: ActionFunction;
-}>;
+// eslint-disable-next-line react-refresh/only-export-components
+const DEFAULT_FALLBACK = (): JSX.Element => <div>Loading...</div>;
 
-type CreateRouteLazyArgs = {
-  segments: string[];
-  lazy: LazyRouteFn;
-  LoadingComponent?: React.ComponentType;
-};
-
-/**
- * Creates a new route configuration based on path segments and React Router 7's route-level lazy.
- * Sets route.lazy and HydrateFallback; the router fills element/loader/action from the lazy result.
- */
-export function createRoute(args: CreateRouteLazyArgs): ExtendedRouteObject {
-  const [current, ...rest] = args.segments;
-  const [cleanPath, pageType] = current.split(PATH_SEPARATOR);
-  const route: ExtendedRouteObject = { path: cleanPath };
-
-  if (pageType === "page" || pageType === "layout") {
-    const FallbackComponent = args.LoadingComponent ?? DEFAULT_FALLBACK;
-
-    route.lazy = args.lazy;
-    route.HydrateFallback = FallbackComponent;
-    route.LoadingComponent = FallbackComponent;
-    route.handle = { pageType };
-  }
-
-  if (rest.length > 0) {
-    handleNestedRoutes(route, rest, args);
-  }
-
-  return route;
+/** Creates a lazy-loaded `HydrateFallback` component from a `loading.tsx` importer. */
+function makeLazyFallback(importer: Importer): React.ComponentType {
+  return lazy(importer as () => Promise<{ default: React.ComponentType }>);
 }
 
-function handleNestedRoutes(
-  route: ExtendedRouteObject,
-  rest: string[],
-  args: CreateRouteLazyArgs
-): void {
-  const nextSegment = rest[0].split(PATH_SEPARATOR)[0];
-  const cleanPath = route.path ?? "";
+/** Creates a lazy `errorElement` JSX node from an `error.tsx` importer. */
+function makeErrorElement(importer: Importer): JSX.Element {
+  const Boundary = lazy(importer as () => Promise<{ default: () => JSX.Element }>);
+  return <Boundary />;
+}
 
-  if (isDynamicRoute(cleanPath)) {
-    route.children = route.children ?? [];
-    route.children.push(createNestedRoute(nextSegment, args));
-    return;
+/** Creates a lazy `element` JSX node from a `not-found.tsx` / `404.tsx` importer. */
+function makeNotFoundElement(importer: Importer): JSX.Element {
+  const NotFound = lazy(importer as () => Promise<{ default: () => JSX.Element }>);
+  return <NotFound />;
+}
+
+// ─── Public API ──────────────────────────────────────────────────────────────
+
+/**
+ * Converts the root {@link ManifestNode} (representing `src/app/`) into a
+ * single React Router `RouteObject` at `path: "/"` ready for
+ * `createBrowserRouter([rootRoute])`.
+ *
+ * Component hierarchy per route (mirrors Next.js App Router):
+ * ```
+ * layout.tsx  (if present — wraps children)
+ *   error.tsx (React error boundary)
+ *     loading.tsx (HydrateFallback / Suspense)
+ *       page.tsx  (index child) | nested layout
+ * ```
+ */
+export function manifestToRootRoute(root: ManifestNode): RouteObject {
+  const loadingFallback = root.loading ? makeLazyFallback(root.loading) : DEFAULT_FALLBACK;
+  const childRoutes = collectChildRoutes(root, root.loading);
+
+  const rootRoute: RouteObject = { path: "/" };
+
+  if (root.layout) {
+    rootRoute.lazy = createLazy(root.layout);
+    rootRoute.HydrateFallback = loadingFallback;
   }
 
-  const childRoute = createRoute({ ...args, segments: rest });
-  route.children = route.children ?? [];
-  route.children.push(childRoute);
+  if (root.error) {
+    rootRoute.errorElement = makeErrorElement(root.error);
+  }
+
+  rootRoute.children = [];
+
+  if (root.page) {
+    rootRoute.children.push({
+      index: true,
+      lazy: createLazy(root.page),
+      HydrateFallback: loadingFallback,
+    });
+  }
+
+  rootRoute.children.push(...childRoutes);
+
+  if (root.notFound) {
+    rootRoute.children.push({ path: "*", element: makeNotFoundElement(root.notFound) });
+  }
+
+  return rootRoute;
+}
+
+// ─── Internal helpers ─────────────────────────────────────────────────────────
+
+/** Recursively converts all children of a node to RouteObjects. */
+function collectChildRoutes(node: ManifestNode, inheritedLoading?: Importer): RouteObject[] {
+  const results: RouteObject[] = [];
+  for (const child of node.children.values()) {
+    results.push(...nodeToRouteObjects(child, inheritedLoading));
+  }
+  return results;
 }
 
 /**
- * Creates a nested route for a dynamic segment (e.g. [id]).
+ * Converts a single {@link ManifestNode} to zero or more `RouteObject`s.
+ *
+ * A route-group node with no layout is *transparent* — it returns its
+ * children directly so they appear as siblings in the parent's `children`.
  */
-export function createNestedRoute(
-  editSegment: string,
-  args: CreateRouteLazyArgs
-): ExtendedRouteObject {
-  const FallbackComponent = args.LoadingComponent ?? DEFAULT_FALLBACK;
+function nodeToRouteObjects(node: ManifestNode, inheritedLoading?: Importer): RouteObject[] {
+  const effectiveLoading = node.loading ?? inheritedLoading;
+  const loadingFallback = effectiveLoading ? makeLazyFallback(effectiveLoading) : DEFAULT_FALLBACK;
+  const childRoutes = collectChildRoutes(node, effectiveLoading);
 
-  return {
-    path: editSegment,
-    lazy: args.lazy,
-    HydrateFallback: FallbackComponent,
-    handle: { pageType: "page" },
+  if (node.isGroup) {
+    return buildGroupRoutes(node, childRoutes, loadingFallback);
+  }
+
+  if (node.urlSegment === null) {
+    return []; // private segment guard — should not reach here
+  }
+
+  return [buildSegmentRoute(node, childRoutes, loadingFallback)];
+}
+
+/**
+ * Handles `(group)` folders:
+ * - With `layout.tsx` → produces a single **pathless** layout `RouteObject`
+ * - Without `layout.tsx` → transparent; returns children unchanged
+ */
+function buildGroupRoutes(
+  node: ManifestNode,
+  childRoutes: RouteObject[],
+  loadingFallback: React.ComponentType
+): RouteObject[] {
+  if (!node.layout) {
+    // Transparent group — lift children to parent level unchanged
+    return childRoutes;
+  }
+
+  const route: RouteObject = {
+    lazy: createLazy(node.layout),
+    HydrateFallback: loadingFallback,
+    children: [],
   };
+
+  if (node.error) route.errorElement = makeErrorElement(node.error);
+
+  if (node.page) {
+    route.children!.push({
+      index: true,
+      lazy: createLazy(node.page),
+      HydrateFallback: loadingFallback,
+    });
+  }
+
+  route.children!.push(...childRoutes);
+
+  if (node.notFound) {
+    route.children!.push({ path: "*", element: makeNotFoundElement(node.notFound) });
+  }
+
+  return [route];
+}
+
+/**
+ * Builds a `RouteObject` for a regular (non-group) path segment.
+ *
+ * Merging rules (matching Next.js App Router hierarchy):
+ * - `layout.tsx` present → the segment route owns the layout and wraps children
+ * - `page.tsx` alongside `layout.tsx` → becomes `{ index: true }` child of layout
+ * - `page.tsx` alone with children → wrapper route + `{ index: true }` child
+ * - `page.tsx` alone, no children → simple leaf route
+ */
+function buildSegmentRoute(
+  node: ManifestNode,
+  childRoutes: RouteObject[],
+  loadingFallback: React.ComponentType
+): RouteObject {
+  const path = node.urlSegment!;
+
+  if (node.layout) {
+    const route: RouteObject = {
+      path,
+      lazy: createLazy(node.layout),
+      HydrateFallback: loadingFallback,
+      children: [],
+    };
+
+    if (node.error) route.errorElement = makeErrorElement(node.error);
+
+    if (node.page) {
+      route.children!.push({
+        index: true,
+        lazy: createLazy(node.page),
+        HydrateFallback: loadingFallback,
+      });
+    }
+
+    route.children!.push(...childRoutes);
+
+    if (node.notFound) {
+      route.children!.push({ path: "*", element: makeNotFoundElement(node.notFound) });
+    }
+
+    return route;
+  }
+
+  // No layout — determine whether children require a wrapper route
+  const hasPage = !!node.page;
+  const hasChildren = childRoutes.length > 0;
+  const hasNotFound = !!node.notFound;
+
+  if (hasPage && !hasChildren && !hasNotFound) {
+    // Simple leaf page — no wrapper needed
+    const route: RouteObject = {
+      path,
+      lazy: createLazy(node.page!),
+      HydrateFallback: loadingFallback,
+    };
+    if (node.error) route.errorElement = makeErrorElement(node.error);
+    return route;
+  }
+
+  // Page exists alongside children or not-found → need a wrapper with index child
+  const children: RouteObject[] = [];
+
+  if (hasPage) {
+    children.push({
+      index: true,
+      lazy: createLazy(node.page!),
+      HydrateFallback: loadingFallback,
+    });
+  }
+
+  children.push(...childRoutes);
+
+  if (hasNotFound) {
+    children.push({ path: "*", element: makeNotFoundElement(node.notFound!) });
+  }
+
+  const route: RouteObject = { path, children };
+  if (node.error) route.errorElement = makeErrorElement(node.error);
+  return route;
 }

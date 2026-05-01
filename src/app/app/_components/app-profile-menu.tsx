@@ -13,8 +13,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/libs/clsx";
+import type { AppContainerUser } from "../_type/app-component";
 
-import type { AppContainerUser } from "./app-container";
 
 function getInitials(name?: string) {
   if (!name) return "CR";

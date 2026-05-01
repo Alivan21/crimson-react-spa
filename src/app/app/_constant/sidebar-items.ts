@@ -8,7 +8,9 @@ import {
   Wallet,
 } from "lucide-react";
 import { ROUTES } from "@/common/constant/routes";
-import type { AppSidebarSection } from "../_components/app-sidebar";
+import type { AppSidebarFooterLink, AppSidebarSection } from "../_type/app-component";
+
+export const DEFAULT_BRAND_NAME = "Crimson";
 
 export const APP_NAV_SECTIONS: AppSidebarSection[] = [
   {
@@ -74,3 +76,5 @@ export const APP_NAV_SECTIONS: AppSidebarSection[] = [
     ],
   },
 ];
+
+export const EMPTY_FOOTER_LINKS: AppSidebarFooterLink[] = [];

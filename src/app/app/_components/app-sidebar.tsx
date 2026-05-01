@@ -1,6 +1,6 @@
-import { ChevronDown, ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, SquareChartGantt } from "lucide-react";
 import * as React from "react";
-import { Link, useLocation } from "react-router";
+import { Link, matchPath, NavLink, useLocation, useMatch } from "react-router";
 
 import { ROUTES } from "@/common/constant/routes";
 import { Button } from "@/components/ui/button";
@@ -23,49 +23,30 @@ import {
 } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/libs/clsx";
-import type { AppContainerUser } from "./app-container";
-import { APP_NAV_SECTIONS } from "../_constant/sidebar-items";
+import type {
+  AppSidebarParentRoute,
+  AppSidebarProps,
+  AppSidebarRoute,
+  EllipsisTooltipProps,
+  FooterLinkItemProps,
+  NavBadgeProps,
+  SidebarCollapsibleItemProps,
+  SidebarLeafItemProps,
+} from "../_type/app-component";
+import {
+  APP_NAV_SECTIONS,
+  DEFAULT_BRAND_NAME,
+  EMPTY_FOOTER_LINKS,
+} from "../_constant/sidebar-items";
 
 import { AppProfileMenu } from "./app-profile-menu";
-
-const DEFAULT_BRAND_NAME = "Crimson";
-
-type AppSidebarLeafRoute = {
-  title: string;
-  path: string;
-  icon: LucideIcon;
-  badge?: string;
-};
-
-type AppSidebarParentRoute = {
-  title: string;
-  icon: LucideIcon;
-  badge?: string;
-  path?: string;
-  children: AppSidebarLeafRoute[];
-};
-
-type AppSidebarRoute = AppSidebarLeafRoute | AppSidebarParentRoute;
-
-export type AppSidebarSection = {
-  label: string;
-  items: AppSidebarRoute[];
-};
-
-export type AppSidebarFooterLink = AppSidebarLeafRoute;
-
-export type AppSidebarProps = {
-  navSections?: AppSidebarSection[];
-  footerLinks?: AppSidebarFooterLink[];
-  brandName?: string;
-  user?: AppContainerUser;
-};
+import { ModeToggle } from "./app-toogle-theme";
 
 function hasChildren(route: AppSidebarRoute): route is AppSidebarParentRoute {
   return "children" in route && Array.isArray(route.children) && route.children.length > 0;
 }
 
-function NavBadge({ badge }: { badge?: string }) {
+function NavBadge({ badge }: NavBadgeProps) {
   if (!badge) return null;
 
   return (
@@ -88,33 +69,18 @@ function isTextOverflowing(el: HTMLElement): boolean {
   return el.scrollWidth > el.clientWidth + 1;
 }
 
-function EllipsisTooltip({
-  text,
-  className,
-  enabled = true,
-}: {
-  text: string;
-  className?: string;
-  enabled?: boolean;
-}) {
+function EllipsisTooltip({ text, className, enabled = true }: EllipsisTooltipProps) {
   const ref = React.useRef<HTMLSpanElement>(null);
   const [truncated, setTruncated] = React.useState(false);
 
   const measure = React.useEffectEvent(() => {
     const el = ref.current;
     if (!el) return;
-    if (!enabled) {
-      setTruncated(false);
-      return;
-    }
     setTruncated(isTextOverflowing(el));
   });
 
   React.useLayoutEffect(() => {
-    if (!enabled) {
-      measure();
-      return;
-    }
+    if (!enabled) return;
     // Defer until after the sidebar's 200ms width transition has settled,
     // otherwise clientWidth is still at icon-mode width and every label
     // is falsely reported as truncated.
@@ -137,7 +103,10 @@ function EllipsisTooltip({
     </span>
   );
 
-  if (!truncated) {
+  // `enabled && truncated` derives the tooltip state without a synchronous
+  // setState call in an effect — when disabled, skip the tooltip regardless
+  // of the last measured value.
+  if (!enabled || !truncated) {
     return span;
   }
 
@@ -151,9 +120,9 @@ function EllipsisTooltip({
   );
 }
 
-function SidebarLeafItem({ item, pathname }: { item: AppSidebarLeafRoute; pathname: string }) {
+function SidebarLeafItem({ item }: SidebarLeafItemProps) {
   const { state } = useSidebar();
-  const isActive = pathname === item.path;
+  const isActive = Boolean(useMatch({ path: item.path, end: true }));
 
   return (
     <SidebarMenuItem>
@@ -167,7 +136,7 @@ function SidebarLeafItem({ item, pathname }: { item: AppSidebarLeafRoute; pathna
         isActive={isActive}
         tooltip={state === "collapsed" ? item.title : undefined}
       >
-        <Link className="flex w-full min-w-0 items-center gap-2" to={item.path}>
+        <NavLink className="flex w-full min-w-0 items-center gap-2" to={item.path}>
           <item.icon
             className={cn("size-4 shrink-0", isActive ? "text-primary" : "text-muted-foreground")}
           />
@@ -177,32 +146,24 @@ function SidebarLeafItem({ item, pathname }: { item: AppSidebarLeafRoute; pathna
             text={item.title}
           />
           <NavBadge badge={item.badge} />
-        </Link>
+        </NavLink>
       </SidebarMenuButton>
     </SidebarMenuItem>
   );
 }
 
-function SidebarCollapsibleItem({
-  item,
-  pathname,
-}: {
-  item: AppSidebarParentRoute;
-  pathname: string;
-}) {
+function SidebarCollapsibleItem({ item }: SidebarCollapsibleItemProps) {
   const { state } = useSidebar();
-  const hasActiveChild = item.children.some((child) => pathname === child.path);
-  const [open, setOpen] = React.useState(hasActiveChild);
-
-  React.useEffect(() => {
-    if (hasActiveChild) {
-      setOpen(true);
-    }
-  }, [hasActiveChild]);
+  const { pathname } = useLocation();
+  const hasActiveChild = item.children.some((child) =>
+    Boolean(matchPath({ path: child.path, end: true }, pathname))
+  );
+  const [manuallyOpen, setManuallyOpen] = React.useState(false);
+  const open = hasActiveChild || manuallyOpen;
 
   return (
     <SidebarMenuItem>
-      <Collapsible onOpenChange={setOpen} open={open}>
+      <Collapsible onOpenChange={setManuallyOpen} open={open}>
         <CollapsibleTrigger asChild>
           <SidebarMenuButton
             className="text-sidebar-foreground/85 hover:text-sidebar-foreground h-11 rounded-xl px-3 text-sm font-medium transition-all"
@@ -227,7 +188,7 @@ function SidebarCollapsibleItem({
         <CollapsibleContent>
           <SidebarMenuSub className="border-sidebar-border/80 mt-1 space-y-1 border-l pl-3">
             {item.children.map((child) => {
-              const isActive = pathname === child.path;
+              const isActive = Boolean(matchPath({ path: child.path, end: true }, pathname));
 
               return (
                 <SidebarMenuSubItem key={child.path}>
@@ -240,13 +201,13 @@ function SidebarCollapsibleItem({
                     )}
                     isActive={isActive}
                   >
-                    <Link className="flex w-full min-w-0 items-center gap-2" to={child.path}>
+                    <NavLink className="flex w-full min-w-0 items-center gap-2" to={child.path}>
                       <EllipsisTooltip
                         className="min-w-0 flex-1"
                         enabled={state === "expanded"}
                         text={child.title}
                       />
-                    </Link>
+                    </NavLink>
                   </SidebarMenuSubButton>
                 </SidebarMenuSubItem>
               );
@@ -254,6 +215,33 @@ function SidebarCollapsibleItem({
           </SidebarMenuSub>
         </CollapsibleContent>
       </Collapsible>
+    </SidebarMenuItem>
+  );
+}
+
+/** Footer navigation item — extracted so it can call `useMatch` as a hook. */
+function FooterLinkItem({ item }: FooterLinkItemProps) {
+  const isActive = Boolean(useMatch({ path: item.path, end: true }));
+
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        asChild
+        className={cn(
+          "text-sidebar-foreground/85 hover:text-sidebar-foreground h-10 rounded-xl px-3 text-sm font-medium transition-all",
+          isActive &&
+            "bg-background text-primary ring-border/70 shadow-[0_16px_34px_-24px_rgba(15,23,42,0.9)] ring-1"
+        )}
+        isActive={isActive}
+        tooltip={item.title}
+      >
+        <NavLink to={item.path}>
+          <item.icon
+            className={cn("size-4", isActive ? "text-primary" : "text-muted-foreground")}
+          />
+          <span>{item.title}</span>
+        </NavLink>
+      </SidebarMenuButton>
     </SidebarMenuItem>
   );
 }
@@ -278,13 +266,7 @@ function SidebarHeaderToggle() {
   );
 }
 
-export function AppSidebar({
-  navSections = APP_NAV_SECTIONS,
-  footerLinks = [],
-  brandName = DEFAULT_BRAND_NAME,
-  user,
-}: AppSidebarProps) {
-  const { pathname } = useLocation();
+export function AppSidebar({ user }: AppSidebarProps) {
   const { state } = useSidebar();
   const isCollapsed = state === "collapsed";
 
@@ -297,15 +279,14 @@ export function AppSidebar({
           </div>
         ) : (
           <div className="flex items-center justify-between gap-3">
-            <Link className="flex min-w-0 items-center gap-3" to={ROUTES.PROTECTED.DASHBOARD}>
-              <div className="bg-muted text-primary grid size-9 shrink-0 grid-cols-2 gap-1 rounded-2xl p-1.5">
-                <span className="rounded-full bg-current opacity-90" />
-                <span className="rounded-full bg-current opacity-70" />
-                <span className="rounded-full bg-current opacity-70" />
-                <span className="rounded-full bg-current opacity-90" />
+            <Link className="flex min-w-0 items-center gap-2" to={ROUTES.PROTECTED.DASHBOARD}>
+              <div className="bg-primary/10 flex size-9 items-center justify-center rounded-full">
+                <SquareChartGantt className="text-primary" />
               </div>
               <div className="min-w-0">
-                <p className="truncate text-[1.05rem] font-semibold tracking-tight">{brandName}</p>
+                <p className="truncate text-[1.05rem] font-semibold tracking-tight">
+                  {DEFAULT_BRAND_NAME}
+                </p>
               </div>
             </Link>
 
@@ -315,7 +296,7 @@ export function AppSidebar({
       </SidebarHeader>
 
       <SidebarContent className="px-3 py-2">
-        {navSections.map((section) => (
+        {APP_NAV_SECTIONS.map((section) => (
           <SidebarGroup className="px-0" key={section.label}>
             <SidebarGroupLabel className="text-muted-foreground px-3 pb-2 text-[0.68rem] font-semibold tracking-[0.22em] uppercase">
               {section.label}
@@ -324,9 +305,9 @@ export function AppSidebar({
               <SidebarMenu className="gap-1">
                 {section.items.map((item) =>
                   hasChildren(item) ? (
-                    <SidebarCollapsibleItem item={item} key={item.title} pathname={pathname} />
+                    <SidebarCollapsibleItem item={item} key={item.title} />
                   ) : (
-                    <SidebarLeafItem item={item} key={item.path} pathname={pathname} />
+                    <SidebarLeafItem item={item} key={item.path} />
                   )
                 )}
               </SidebarMenu>
@@ -335,43 +316,24 @@ export function AppSidebar({
         ))}
       </SidebarContent>
 
-      <SidebarFooter className="border-sidebar-border/80 border-t px-3 pb-4">
-        <div className="pb-3 md:hidden">
-          <AppProfileMenu
-            contentAlign="start"
-            triggerClassName="w-full justify-start border-sidebar-border/80 shadow-none"
-            user={user}
-          />
+      <SidebarFooter className="border-sidebar-border/80 border-t px-3 pt-2 pb-4">
+        <div className="flex items-center gap-2 md:hidden">
+          <div className="min-w-0 flex-1">
+            <AppProfileMenu
+              contentAlign="start"
+              triggerClassName="w-full justify-start border-sidebar-border/80 shadow-none"
+              user={user}
+            />
+          </div>
+          <ModeToggle />
         </div>
         <SidebarMenu className="gap-1">
-          {footerLinks.map((item) => {
-            const isActive = pathname === item.path;
-
-            return (
-              <SidebarMenuItem key={item.path}>
-                <SidebarMenuButton
-                  asChild
-                  className={cn(
-                    "text-sidebar-foreground/85 hover:text-sidebar-foreground h-10 rounded-xl px-3 text-sm font-medium transition-all",
-                    isActive &&
-                      "bg-background text-primary ring-border/70 shadow-[0_16px_34px_-24px_rgba(15,23,42,0.9)] ring-1"
-                  )}
-                  isActive={isActive}
-                  tooltip={item.title}
-                >
-                  <Link to={item.path}>
-                    <item.icon
-                      className={cn("size-4", isActive ? "text-primary" : "text-muted-foreground")}
-                    />
-                    <span>{item.title}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            );
-          })}
+          {EMPTY_FOOTER_LINKS.map((item) => (
+            <FooterLinkItem item={item} key={item.path} />
+          ))}
         </SidebarMenu>
         <p className="text-muted-foreground px-1 pt-3 text-center text-[0.68rem] group-data-[collapsible=icon]:hidden">
-          © {new Date().getFullYear()} {brandName}. Inc
+          © {new Date().getFullYear()} {DEFAULT_BRAND_NAME}. Inc
         </p>
       </SidebarFooter>
     </Sidebar>
