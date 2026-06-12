@@ -180,7 +180,7 @@ function TimeWheelColumn({
   const scrollTimeoutRef = React.useRef<number | null>(null);
   const isUserScrollingRef = React.useRef(false);
   const isKeyboardInteractionRef = React.useRef(false);
-  const optionRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
+  const optionRef = React.useRef<(HTMLButtonElement | null)[]>([]);
   const prevOpenRef = React.useRef(open);
 
   const selectedIndex = React.useMemo(() => {
@@ -234,7 +234,7 @@ function TimeWheelColumn({
       return;
     }
 
-    const node = optionRefs.current[selectedIndex];
+    const node = optionRef.current[selectedIndex];
     if (!node) {
       return;
     }
@@ -305,7 +305,7 @@ function TimeWheelColumn({
       }
 
       window.requestAnimationFrame(() => {
-        optionRefs.current[nextIndex]?.focus({ preventScroll: true });
+        optionRef.current[nextIndex]?.focus({ preventScroll: true });
         isKeyboardInteractionRef.current = false;
       });
     },
@@ -321,7 +321,7 @@ function TimeWheelColumn({
         <div className="bg-primary pointer-events-none absolute inset-x-1 top-1/2 z-10 h-8 -translate-y-1/2 rounded-lg" />
         <div
           aria-label={ariaLabel}
-          className="relative snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-md [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="relative snap-y snap-mandatory scrollbar-none overflow-y-auto overscroll-contain rounded-md [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
           onKeyDown={handleKeyDown}
           onScroll={handleScroll}
           ref={viewportRef}
@@ -345,7 +345,7 @@ function TimeWheelColumn({
                   key={String(option.value)}
                   onClick={() => onValueChange(option.value)}
                   ref={(el) => {
-                    optionRefs.current[index] = el;
+                    optionRef.current[index] = el;
                   }}
                   role="option"
                   tabIndex={isSelected ? 0 : -1}

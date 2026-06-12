@@ -1,6 +1,8 @@
-import { ChevronDown, LogOut, Settings } from "lucide-react";
-import { Link } from "react-router";
+import { ChevronDown, Loader2, LogOut, Settings } from "lucide-react";
+import { Link, useNavigate } from "react-router";
 
+import { toast } from "sonner";
+import { useLogoutMutation } from "@/api/auth/query";
 import { ROUTES } from "@/common/constant/routes";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -13,8 +15,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/libs/clsx";
-import type { AppContainerUser } from "../_type/app-component";
-
+import { useSession } from "@/stores/sessions/hooks";
+import type { AppProfileMenuProps } from "./type";
 
 function getInitials(name?: string) {
   if (!name) return "CR";
@@ -29,19 +31,23 @@ function getInitials(name?: string) {
   return initials || "CR";
 }
 
-export type AppProfileMenuProps = {
-  user?: AppContainerUser;
-  triggerClassName?: string;
-  contentAlign?: "start" | "end" | "center";
-};
+export function AppProfileMenu({ triggerClassName, contentAlign = "end" }: AppProfileMenuProps) {
+  const { sessionCleared, status, user } = useSession();
+  const navigate = useNavigate();
+  const { isPending, mutate: logout } = useLogoutMutation();
 
-export function AppProfileMenu({
-  user,
-  triggerClassName,
-  contentAlign = "end",
-}: AppProfileMenuProps) {
-  const displayName = user?.name || "Profile";
-  const displayEmail = user?.email || "Add account details";
+  const displayName = user?.name ?? "Profile";
+  const displayEmail = user?.email ?? "Add account details";
+
+  const handleLogout = () => {
+    logout(undefined, {
+      onSuccess: () => {
+        sessionCleared();
+        void navigate(ROUTES.PUBLIC.LOGIN);
+        toast.success("Logout Successfully");
+      },
+    });
+  };
 
   return (
     <DropdownMenu>
@@ -51,15 +57,22 @@ export function AppProfileMenu({
             "border-border/60 bg-background h-11 rounded-xl px-3 shadow-sm",
             triggerClassName
           )}
+          disabled={isPending || status === "loading"}
           type="button"
           variant="outline"
         >
-          <Avatar className="bg-muted text-primary" size="sm">
-            {user?.avatarSrc ? <AvatarImage alt={displayName} src={user.avatarSrc} /> : null}
-            <AvatarFallback delayMs={0}>{getInitials(displayName)}</AvatarFallback>
-          </Avatar>
-          <span className="max-w-32 truncate">{displayName}</span>
-          <ChevronDown className="text-muted-foreground ml-auto size-4 shrink-0" />
+          {status === "loading" ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <>
+              <Avatar className="bg-muted text-primary" size="sm">
+                {user?.avatarSrc ? <AvatarImage alt={displayName} src={user.avatarSrc} /> : null}
+                <AvatarFallback delayMs={0}>{getInitials(displayName)}</AvatarFallback>
+              </Avatar>
+              <span className="max-w-32 truncate">{displayName}</span>
+              <ChevronDown className="text-muted-foreground ml-auto size-4 shrink-0" />
+            </>
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={contentAlign} className="w-42">
@@ -79,7 +92,8 @@ export function AppProfileMenu({
           </DropdownMenuItem>
           <DropdownMenuItem
             className="cursor-pointer"
-            onClick={() => console.log("Mock logout action")}
+            disabled={isPending}
+            onClick={handleLogout}
             variant="destructive"
           >
             <LogOut className="size-4" />

@@ -1,29 +1,47 @@
 import axios from "axios";
-import { SessionAuthCookies } from "../cookies";
 import { env } from "../env";
+import { queryClient } from "../tanstack-query/query-client";
 
 export const httpClient = axios.create({
   baseURL: env.VITE_API_URL,
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json",
   },
 });
 
-httpClient.interceptors.request.use((config) => {
-  const token = SessionAuthCookies.get();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
+const LOGOUT_UNAUTHORIZED_SUPPRESSION_MS = 5_000;
+
+let unauthorizedDispatched = false;
+let suppressUnauthorizedUntil = 0;
+
+export const setSuppressUnauthorizedEvent = (value: boolean) => {
+  suppressUnauthorizedUntil = value ? Date.now() + LOGOUT_UNAUTHORIZED_SUPPRESSION_MS : 0;
+};
 
 httpClient.interceptors.response.use(
   (response) => {
-    if (response.status === 401) {
-      SessionAuthCookies.remove();
-      return Promise.reject(new Error("Unauthorized"));
-    }
+    unauthorizedDispatched = false;
     return response;
   },
-  (_error) => Promise.reject(new Error("An unexpected error occurred"))
+  (error) => {
+    if (axios.isAxiosError(error)) {
+      if (error.response?.status === 401) {
+        queryClient.removeQueries({ queryKey: ["auth"] });
+
+        if (Date.now() < suppressUnauthorizedUntil) {
+          return Promise.reject(error);
+        }
+
+        if (!unauthorizedDispatched) {
+          unauthorizedDispatched = true;
+          window.dispatchEvent(new Event("auth:unauthorized"));
+        }
+      }
+      return Promise.reject(error);
+    }
+    return Promise.reject(
+      error instanceof Error ? error : new Error("An unexpected error occurred")
+    );
+  }
 );

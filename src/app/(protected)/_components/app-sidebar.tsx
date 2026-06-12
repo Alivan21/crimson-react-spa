@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronLeft, ChevronRight, SquareChartGantt } from "lucide-react";
-import * as React from "react";
+import { useRef, useState, useEffect, useLayoutEffect, useEffectEvent } from "react";
 import { Link, matchPath, NavLink, useLocation, useMatch } from "react-router";
 
 import { ROUTES } from "@/common/constant/routes";
@@ -25,14 +25,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/libs/clsx";
 import type {
   AppSidebarParentRoute,
-  AppSidebarProps,
   AppSidebarRoute,
   EllipsisTooltipProps,
   FooterLinkItemProps,
   NavBadgeProps,
   SidebarCollapsibleItemProps,
   SidebarLeafItemProps,
-} from "../_type/app-component";
+} from "./type";
 import {
   APP_NAV_SECTIONS,
   DEFAULT_BRAND_NAME,
@@ -41,6 +40,17 @@ import {
 
 import { AppProfileMenu } from "./app-profile-menu";
 import { ModeToggle } from "./app-toogle-theme";
+
+const NAV_ITEM_BUTTON_CLASS =
+  "text-sidebar-foreground/85 hover:text-sidebar-foreground rounded-xl px-3 text-sm font-medium data-active:bg-background data-active:text-primary data-active:hover:bg-background data-active:hover:text-primary data-active:active:bg-background";
+
+const NAV_ITEM_ACTIVE_CLASS =
+  "bg-background text-primary ring-1 ring-border/70 dark:shadow-[0_16px_34px_-24px_rgba(15,23,42,0.9)]";
+
+const NAV_SUB_ITEM_BUTTON_CLASS =
+  "text-sidebar-foreground/80 hover:text-sidebar-foreground h-9 rounded-xl px-3 text-sm data-active:bg-background data-active:text-primary data-active:hover:bg-background data-active:hover:text-primary data-active:active:bg-background";
+
+const CURRENT_YEAR = new Date().getFullYear();
 
 function hasChildren(route: AppSidebarRoute): route is AppSidebarParentRoute {
   return "children" in route && Array.isArray(route.children) && route.children.length > 0;
@@ -70,16 +80,16 @@ function isTextOverflowing(el: HTMLElement): boolean {
 }
 
 function EllipsisTooltip({ text, className, enabled = true }: EllipsisTooltipProps) {
-  const ref = React.useRef<HTMLSpanElement>(null);
-  const [truncated, setTruncated] = React.useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  const [truncated, setTruncated] = useState(false);
 
-  const measure = React.useEffectEvent(() => {
+  const measure = useEffectEvent(() => {
     const el = ref.current;
     if (!el) return;
     setTruncated(isTextOverflowing(el));
   });
 
-  React.useLayoutEffect(() => {
+  useLayoutEffect(() => {
     if (!enabled) return;
     // Defer until after the sidebar's 200ms width transition has settled,
     // otherwise clientWidth is still at icon-mode width and every label
@@ -88,7 +98,7 @@ function EllipsisTooltip({ text, className, enabled = true }: EllipsisTooltipPro
     return () => clearTimeout(timer);
   }, [text, enabled]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!enabled) return;
     const el = ref.current;
     if (!el) return;
@@ -128,11 +138,7 @@ function SidebarLeafItem({ item }: SidebarLeafItemProps) {
     <SidebarMenuItem>
       <SidebarMenuButton
         asChild
-        className={cn(
-          "text-sidebar-foreground/85 hover:text-sidebar-foreground h-11 rounded-xl px-3 text-sm font-medium transition-all",
-          isActive &&
-            "bg-background text-primary ring-border/70 shadow-[0_16px_34px_-24px_rgba(15,23,42,0.9)] ring-1"
-        )}
+        className={cn(NAV_ITEM_BUTTON_CLASS, "h-11", isActive && NAV_ITEM_ACTIVE_CLASS)}
         isActive={isActive}
         tooltip={state === "collapsed" ? item.title : undefined}
       >
@@ -158,7 +164,7 @@ function SidebarCollapsibleItem({ item }: SidebarCollapsibleItemProps) {
   const hasActiveChild = item.children.some((child) =>
     Boolean(matchPath({ path: child.path, end: true }, pathname))
   );
-  const [manuallyOpen, setManuallyOpen] = React.useState(false);
+  const [manuallyOpen, setManuallyOpen] = useState(false);
   const open = hasActiveChild || manuallyOpen;
 
   return (
@@ -166,7 +172,7 @@ function SidebarCollapsibleItem({ item }: SidebarCollapsibleItemProps) {
       <Collapsible onOpenChange={setManuallyOpen} open={open}>
         <CollapsibleTrigger asChild>
           <SidebarMenuButton
-            className="text-sidebar-foreground/85 hover:text-sidebar-foreground h-11 rounded-xl px-3 text-sm font-medium transition-all"
+            className={cn(NAV_ITEM_BUTTON_CLASS, "h-11")}
             tooltip={state === "collapsed" ? item.title : undefined}
           >
             <item.icon className="text-muted-foreground size-4 shrink-0" />
@@ -194,11 +200,7 @@ function SidebarCollapsibleItem({ item }: SidebarCollapsibleItemProps) {
                 <SidebarMenuSubItem key={child.path}>
                   <SidebarMenuSubButton
                     asChild
-                    className={cn(
-                      "text-sidebar-foreground/80 hover:text-sidebar-foreground h-9 rounded-xl px-3 text-sm transition-all",
-                      isActive &&
-                        "bg-background text-primary ring-border/70 shadow-[0_16px_34px_-24px_rgba(15,23,42,0.9)] ring-1"
-                    )}
+                    className={cn(NAV_SUB_ITEM_BUTTON_CLASS, isActive && NAV_ITEM_ACTIVE_CLASS)}
                     isActive={isActive}
                   >
                     <NavLink className="flex w-full min-w-0 items-center gap-2" to={child.path}>
@@ -227,11 +229,7 @@ function FooterLinkItem({ item }: FooterLinkItemProps) {
     <SidebarMenuItem>
       <SidebarMenuButton
         asChild
-        className={cn(
-          "text-sidebar-foreground/85 hover:text-sidebar-foreground h-10 rounded-xl px-3 text-sm font-medium transition-all",
-          isActive &&
-            "bg-background text-primary ring-border/70 shadow-[0_16px_34px_-24px_rgba(15,23,42,0.9)] ring-1"
-        )}
+        className={cn(NAV_ITEM_BUTTON_CLASS, "h-10", isActive && NAV_ITEM_ACTIVE_CLASS)}
         isActive={isActive}
         tooltip={item.title}
       >
@@ -266,7 +264,7 @@ function SidebarHeaderToggle() {
   );
 }
 
-export function AppSidebar({ user }: AppSidebarProps) {
+export function AppSidebar() {
   const { state } = useSidebar();
   const isCollapsed = state === "collapsed";
 
@@ -322,7 +320,6 @@ export function AppSidebar({ user }: AppSidebarProps) {
             <AppProfileMenu
               contentAlign="start"
               triggerClassName="w-full justify-start border-sidebar-border/80 shadow-none"
-              user={user}
             />
           </div>
           <ModeToggle />
@@ -333,7 +330,7 @@ export function AppSidebar({ user }: AppSidebarProps) {
           ))}
         </SidebarMenu>
         <p className="text-muted-foreground px-1 pt-3 text-center text-[0.68rem] group-data-[collapsible=icon]:hidden">
-          © {new Date().getFullYear()} {DEFAULT_BRAND_NAME}. Inc
+          © {CURRENT_YEAR} {DEFAULT_BRAND_NAME}. Inc
         </p>
       </SidebarFooter>
     </Sidebar>

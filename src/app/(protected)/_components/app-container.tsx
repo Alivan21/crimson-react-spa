@@ -1,12 +1,15 @@
-import { useNavigation } from "react-router";
+import { ChevronLeft } from "lucide-react";
+import { Link, useNavigation } from "react-router";
 
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { cn } from "@/libs/clsx";
+import { usePageMeta } from "@/stores/app-meta/hooks";
+import { SessionSync } from "@/stores/sessions/session-sync";
 
-import type { AppContainerProps } from "../_type/app-component";
-import { AppPageMetaProvider, useAppPageMetaValue } from "./app-page-meta";
+import type { AppContainerProps } from "./type";
 import { AppProfileMenu } from "./app-profile-menu";
 import { AppSidebar } from "./app-sidebar";
 import { ModeToggle } from "./app-toogle-theme";
@@ -14,14 +17,13 @@ import { ModeToggle } from "./app-toogle-theme";
 function AppContainerContent({
   children,
   contentClassName,
-  user,
-}: Pick<AppContainerProps, "children" | "contentClassName" | "user">) {
-  const { action, breadcrumbs, description, title } = useAppPageMetaValue();
+}: React.PropsWithChildren<Pick<AppContainerProps, "contentClassName">>) {
+  const { topActions, breadcrumbs, description, title, backTo } = usePageMeta();
   const navigation = useNavigation();
   const isNavigating = navigation.state !== "idle";
 
   return (
-    <SidebarInset className="min-h-svh bg-transparent">
+    <SidebarInset className="bg-transparent">
       {isNavigating && (
         <div aria-hidden className="fixed inset-x-0 top-0 z-50 h-[2px] overflow-hidden">
           <div className="bg-primary h-full w-full origin-left animate-[shimmer_1.2s_ease-in-out_infinite]" />
@@ -42,30 +44,41 @@ function AppContainerContent({
               <ModeToggle />
             </div>
             <div className="hidden md:block">
-              <AppProfileMenu user={user} />
+              <AppProfileMenu />
             </div>
           </div>
         </div>
       </header>
 
-      <ScrollArea className="h-full max-h-dvh flex-1">
+      <ScrollArea className="flex-1">
         <main
           className={cn(
             "mx-auto flex min-h-full w-full max-w-[1600px] flex-col gap-6 px-4 py-5 md:px-6 md:py-6",
             contentClassName
           )}
         >
-          {title || description || action ? (
-            <section className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          {title || description || topActions ? (
+            <section className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
               <div className="min-w-0 flex-1">
                 {title ? (
-                  <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{title}</h1>
+                  <div className="flex items-center gap-2">
+                    {backTo ? (
+                      <Button aria-label="Go back" asChild size="icon-sm" variant="outline">
+                        <Link to={backTo}>
+                          <ChevronLeft />
+                        </Link>
+                      </Button>
+                    ) : null}
+                    <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{title}</h1>
+                  </div>
                 ) : null}
                 {description ? (
                   <p className="text-muted-foreground max-w-3xl text-sm leading-6">{description}</p>
                 ) : null}
               </div>
-              {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
+              {topActions ? (
+                <div className="flex shrink-0 items-center gap-2">{topActions}</div>
+              ) : null}
             </section>
           ) : null}
           {children}
@@ -75,15 +88,16 @@ function AppContainerContent({
   );
 }
 
-export function AppContainer({ children, className, contentClassName, user }: AppContainerProps) {
+export function AppContainer({
+  children,
+  className,
+  contentClassName,
+}: React.PropsWithChildren<AppContainerProps>) {
   return (
-    <SidebarProvider className={cn("bg-background text-foreground min-h-svh", className)}>
-      <AppSidebar user={user} />
-      <AppPageMetaProvider>
-        <AppContainerContent contentClassName={contentClassName} user={user}>
-          {children}
-        </AppContainerContent>
-      </AppPageMetaProvider>
+    <SidebarProvider className={cn("bg-background text-foreground min-h-dvh", className)}>
+      <SessionSync />
+      <AppSidebar />
+      <AppContainerContent contentClassName={contentClassName}>{children}</AppContainerContent>
     </SidebarProvider>
   );
 }

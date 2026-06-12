@@ -1,7 +1,7 @@
 import { ROUTES } from "@/common/constant/routes";
 import { DateTimePicker } from "@/components/ui/datetime-picker";
 import { TimePicker } from "@/components/ui/time-picker";
-import { AppShell } from "../_components/app-page-meta";
+import { AppShell } from "../_components/app-shell";
 
 const breadcrumbs = [{ text: "Dashboard", url: ROUTES.PROTECTED.DASHBOARD }];
 
